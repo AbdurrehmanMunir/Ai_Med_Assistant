@@ -1,0 +1,278 @@
+<!doctype html>
+<!--
+  Static AI Medical Assistant
+  File: static-ai-medical-assistant.html
+  Features:
+    - Single-file static HTML/CSS/JS (no backend)
+    - Simple keyword-based "AI" symptom analyzer and triage suggestions
+    - Quick symptom buttons, history (localStorage), dark/light theme
+    - Accessible, responsive, easy to customize
+  How to use:
+    1. Save this file as `static-ai-medical-assistant.html`.
+    2. Open it in any modern browser (double-click or drag to browser).
+    3. Type symptoms or choose a quick symptom to see the assistant's reply.
+
+  Note: This is NOT a medical diagnosis tool. It's a static demo that gives
+  basic guidance only. For real medical concerns, consult a healthcare professional.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simple AI Medical Assistant (Static)</title>
+  <style>
+    :root{
+      --bg:#f7fbff; --card:#ffffff; --muted:#556; --accent:#2b7cff; --success:#14814b; --warn:#d97706; --danger:#c53030;
+      --radius:14px; --glass: rgba(255,255,255,0.6);
+    }
+    [data-theme="dark"]{ --bg:#071325; --card:#071a2a; --muted:#9fb3c8; --accent:#66a6ff; --glass: rgba(255,255,255,0.03); }
+    *{box-sizing:border-box}
+    body{font-family:Inter,ui-sans-serif,-apple-system,system-ui,'Segoe UI',Roboto,'Helvetica Neue',Arial; margin:0; background:linear-gradient(180deg,var(--bg), #eaf4ff); min-height:100vh; color:var(--muted); display:flex; align-items:center; justify-content:center; padding:24px}
+    .app{width:100%; max-width:980px}
+    header{display:flex;align-items:center;gap:12px;margin-bottom:18px}
+    .logo{background:linear-gradient(135deg,var(--accent),#67e8f9);width:58px;height:58px;border-radius:12px;display:flex;align-items:center;justify-content:center;color:white;font-weight:700;box-shadow:0 6px 18px rgba(43,124,255,0.18)}
+    h1{margin:0;font-size:1.25rem;color:var(--muted)}
+    p.lead{margin:4px 0 0;font-size:0.95rem;color:var(--muted)}
+
+    .grid{display:grid;grid-template-columns:1fr 360px;gap:16px}
+    @media (max-width:880px){.grid{grid-template-columns:1fr}}
+
+    .card{background:var(--card);border-radius:var(--radius);padding:16px;box-shadow:0 6px 18px rgba(2,6,23,0.06);}
+    .assistant-area{display:flex;flex-direction:column;gap:12px}
+
+    .input-row{display:flex;gap:8px}
+    textarea{flex:1;min-height:88px;padding:12px;border-radius:10px;border:1px solid #e6eefb;font-size:0.95rem;resize:vertical}
+    button{background:var(--accent);color:white;border:0;padding:10px 14px;border-radius:10px;font-weight:600;cursor:pointer}
+    button.ghost{background:transparent;color:var(--accent);border:1px solid rgba(43,124,255,0.12)}
+
+    .quick-symptoms{display:flex;flex-wrap:wrap;gap:8px}
+    .chip{padding:8px 10px;border-radius:999px;background:var(--glass);cursor:pointer;border:1px solid rgba(0,0,0,0.04);font-size:0.9rem}
+
+    .response{padding:12px;border-radius:10px;background:linear-gradient(180deg,rgba(43,124,255,0.06),transparent);border:1px solid rgba(43,124,255,0.08);color:var(--muted)}
+    .tag{display:inline-block;padding:6px 8px;border-radius:8px;font-weight:600;margin-right:8px}
+    .tag.green{background:rgba(20,129,75,0.12);color:var(--success)}
+    .tag.amber{background:rgba(217,119,6,0.07);color:var(--warn)}
+    .tag.red{background:rgba(197,48,48,0.07);color:var(--danger)}
+
+    .sidebar .meta{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+    .small{font-size:0.85rem;color:var(--muted)}
+
+    .history{max-height:320px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+    .hist-item{padding:8px;border-radius:8px;background:linear-gradient(180deg,#fff, #fbfeff);border:1px solid rgba(2,6,23,0.03);font-size:0.9rem}
+
+    footer{margin-top:12px;font-size:0.82rem;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+
+    .credits{font-size:0.8rem}
+  </style>
+</head>
+<body data-theme="light">
+  <main class="app">
+    <header>
+      <div class="logo">MED</div>
+      <div>
+        <h1>Simple AI Medical Assistant</h1>
+        <p class="lead">Type symptoms or pick a quick symptom. The assistant gives simple guidance (demo only).</p>
+      </div>
+      <div style="margin-left:auto;display:flex;gap:8px;align-items:center">
+        <button id="themeToggle" class="ghost" title="Toggle theme">Toggle theme</button>
+      </div>
+    </header>
+
+    <section class="grid">
+      <div class="card assistant-area">
+        <div>
+          <label for="symptomsInput" class="small">Describe symptoms</label>
+          <div class="input-row" style="margin-top:8px">
+            <textarea id="symptomsInput" placeholder="e.g. persistent cough, fever 38.5°C, sore throat"></textarea>
+            <div style="display:flex;flex-direction:column;gap:8px">
+              <button id="askBtn">Ask</button>
+              <button id="clearBtn" class="ghost">Clear</button>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="small" style="margin:8px 0 6px">Quick symptoms</div>
+          <div class="quick-symptoms" id="quickSymptoms">
+            <div class="chip">Fever</div>
+            <div class="chip">Cough</div>
+            <div class="chip">Chest pain</div>
+            <div class="chip">Headache</div>
+            <div class="chip">Shortness of breath</div>
+            <div class="chip">Stomach pain</div>
+            <div class="chip">Dizziness</div>
+            <div class="chip">Rash</div>
+          </div>
+        </div>
+
+        <div id="responseArea" aria-live="polite">
+          <div class="small" style="margin-bottom:6px">Assistant response</div>
+          <div class="response" id="assistantResponse">No question yet — try typing symptoms and press <strong>Ask</strong>.</div>
+        </div>
+
+        <footer>
+          <div class="credits">Demo only • Not a diagnosis</div>
+          <div class="credits">Built with HTML/CSS/JS</div>
+        </footer>
+      </div>
+
+      <aside class="card sidebar">
+        <div class="meta">
+          <div style="font-weight:700">History</div>
+          <div style="margin-left:auto;display:flex;gap:6px"><button id="clearHistory" class="ghost">Clear</button></div>
+        </div>
+
+        <div class="history" id="historyList">
+          <!-- history items inserted here -->
+        </div>
+
+        <hr style="margin:12px 0;border:none;border-top:1px solid rgba(0,0,0,0.04)" />
+
+        <div>
+          <div style="font-weight:700;margin-bottom:8px">Quick tips</div>
+          <ul class="small">
+            <li>In emergencies (chest pain, severe breathing trouble, fainting) call emergency services immediately.</li>
+            <li>For persistent fever > 3 days, seek medical care.</li>
+            <li>Keep hydrated, rest, and follow local health advice.</li>
+          </ul>
+        </div>
+
+        <hr style="margin:12px 0;border:none;border-top:1px solid rgba(0,0,0,0.04)" />
+
+        <div>
+          <div style="font-weight:700;margin-bottom:8px">Resources</div>
+          <div class="small">
+            <div><a href="https://www.who.int" target="_blank" rel="noopener">World Health Organization</a></div>
+            <div><a href="https://www.cdc.gov" target="_blank" rel="noopener">Centers for Disease Control & Prevention</a></div>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </main>
+
+  <script>
+    // Simple static "AI" logic: keyword + severity mapping
+    const emergencyKeywords = ['chest pain','shortness of breath','severe bleeding','unconscious','faint','seizure','difficulty breathing'];
+    const urgentKeywords = ['high fever','fever','very high fever','persistent fever','severe pain'];
+    const seeDoctorKeywords = ['fever','cough','sore throat','rash','abdominal pain','stomach pain','dizziness','headache','migraine','vomit','diarrhea'];
+
+    const symptomsInput = document.getElementById('symptomsInput');
+    const askBtn = document.getElementById('askBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const responseEl = document.getElementById('assistantResponse');
+    const quickSymptoms = document.getElementById('quickSymptoms');
+    const historyList = document.getElementById('historyList');
+    const clearHistoryBtn = document.getElementById('clearHistory');
+    const themeToggle = document.getElementById('themeToggle');
+
+    // Load history from localStorage
+    function loadHistory(){
+      const data = JSON.parse(localStorage.getItem('med_assistant_history') || '[]');
+      historyList.innerHTML = '';
+      if(!data.length){
+        historyList.innerHTML = '<div class="small">No history yet</div>';
+        return;
+      }
+      data.slice().reverse().forEach(item=>{
+        const d = document.createElement('div'); d.className='hist-item';
+        d.innerHTML = `<div style="font-weight:700">${escapeHtml(item.query)}</div><div class="small">${escapeHtml(item.reply)}</div><div class="small" style="margin-top:6px;color:gray">${new Date(item.at).toLocaleString()}</div>`;
+        historyList.appendChild(d);
+      });
+    }
+
+    function saveToHistory(query, reply){
+      const data = JSON.parse(localStorage.getItem('med_assistant_history') || '[]');
+      data.push({query, reply, at: new Date().toISOString()});
+      // Keep only last 40
+      if(data.length>40) data.splice(0, data.length-40);
+      localStorage.setItem('med_assistant_history', JSON.stringify(data));
+      loadHistory();
+    }
+
+    clearHistoryBtn.addEventListener('click', ()=>{ localStorage.removeItem('med_assistant_history'); loadHistory(); });
+
+    quickSymptoms.addEventListener('click', (e)=>{
+      const chip = e.target.closest('.chip');
+      if(!chip) return;
+      symptomsInput.value = chip.textContent + (symptomsInput.value.trim()? ' and ' + symptomsInput.value : '');
+    });
+
+    askBtn.addEventListener('click', ()=>handleQuestion());
+    clearBtn.addEventListener('click', ()=>{ symptomsInput.value=''; responseEl.textContent='No question yet — try typing symptoms and press Ask.'; });
+
+    themeToggle.addEventListener('click', ()=>{
+      const root = document.body;
+      const current = root.getAttribute('data-theme');
+      root.setAttribute('data-theme', current === 'dark' ? 'light' : 'dark');
+      // remember
+      try{ localStorage.setItem('med_assistant_theme', root.getAttribute('data-theme')); }catch(e){}
+    });
+
+    // restore theme
+    (function(){ try{ const t = localStorage.getItem('med_assistant_theme'); if(t) document.body.setAttribute('data-theme', t);}catch(e){} }());
+
+    function handleQuestion(){
+      const text = symptomsInput.value.trim();
+      if(!text){ responseEl.innerHTML = '<em>Please describe your symptoms first.</em>'; return; }
+      const reply = generateReply(text);
+      responseEl.innerHTML = reply.html;
+      saveToHistory(text, reply.plain);
+    }
+
+    function generateReply(text){
+      const lower = text.toLowerCase();
+      // emergency check
+      for(const kw of emergencyKeywords){ if(lower.includes(kw)){ return makeReply('emergency', kw); } }
+      // urgent check (high fever or severe)
+      for(const kw of urgentKeywords){ if(lower.includes(kw) && (kw.includes('high') || lower.match(/\b(very|severe|intense)\b/))){ return makeReply('urgent', kw); } }
+      // general see doctor
+      for(const kw of seeDoctorKeywords){ if(lower.includes(kw)){ return makeReply('see_doctor', kw); } }
+      // if includes numbers like "39" or "38.5" treat fever
+      const tempMatch = lower.match(/(\b\d{2}(?:\.\d)?\b)\s?\u00B0?\s?(c|celsius|f|fahrenheit)?/);
+      if(tempMatch){
+        const num = parseFloat(tempMatch[1]);
+        // crude: if >39C or >102F -> urgent
+        if(num > 39) return makeReply('urgent', 'high temperature detected: ' + num + (tempMatch[2] || ''));
+        if(num > 37.5) return makeReply('see_doctor', 'fever detected: ' + num + (tempMatch[2] || ''));
+      }
+      // otherwise return generic guidance
+      return makeReply('self_care', 'general symptoms');
+    }
+
+    function makeReply(level, matched){
+      // Build HTML and plain text
+      if(level==='emergency'){
+        const plain = 'Possible emergency detected ("'+matched+'"). CALL emergency services immediately or go to the nearest emergency department.';
+        const html = `<div><span class="tag red">Emergency</span><div style="margin-top:8px;font-weight:700">Immediate action required</div><div style="margin-top:6px">Possible emergency sign detected: <strong>${escapeHtml(matched)}</strong>. This may indicate a life-threatening condition. Call local emergency services (e.g. 112/911) or go to the nearest emergency department.</div></div>`;
+        return {plain, html};
+      }
+      if(level==='urgent'){
+        const plain = 'Urgent issue detected ("'+matched+'"). Arrange prompt medical evaluation or call your clinic.';
+        const html = `<div><span class="tag amber">Urgent</span><div style="margin-top:8px;font-weight:700">Seek prompt care</div><div style="margin-top:6px">Detected: <strong>${escapeHtml(matched)}</strong>. Consider contacting your healthcare provider today or visiting urgent care. If symptoms worsen (high fever, breathing difficulty), escalate to emergency services.</div></div>`;
+        return {plain, html};
+      }
+      if(level==='see_doctor'){
+        const plain = 'Recommendation: see your doctor ("'+matched+'") for evaluation.';
+        const html = `<div><span class="tag green">Medical visit</span><div style="margin-top:8px;font-weight:700">Doctor recommended</div><div style="margin-top:6px">Your description includes <strong>${escapeHtml(matched)}</strong>. We recommend booking an appointment with a healthcare professional for assessment. Use symptom monitoring, rest and hydration in the meantime.</div></div>`;
+        return {plain, html};
+      }
+      // self-care
+      const plain = 'General self-care tips: rest, fluids, simple analgesics if suitable. Consult a doctor if symptoms persist.';
+      const html = `<div><span class="tag">Info</span><div style="margin-top:8px;font-weight:700">Self-care advice</div><div style="margin-top:6px">No clear emergency signs found based on your input. Basic measures: rest, hydrate, over-the-counter medications (paracetamol/acetaminophen or ibuprofen if suitable), and monitor symptoms. Seek medical care if symptoms persist or worsen.</div></div>`;
+      return {plain, html};
+    }
+
+    // small helper to escape text
+    function escapeHtml(str){ return String(str).replace(/[&<>"']/g, function (s) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]; }); }
+
+    // load
+    loadHistory();
+
+    // keyboard: press ctrl+enter to submit
+    symptomsInput.addEventListener('keydown', (e)=>{ if((e.ctrlKey||e.metaKey) && e.key==='Enter'){ handleQuestion(); } });
+
+    // small accessibility: focus on textarea on load
+    symptomsInput.focus();
+  </script>
+</body>
+</html>
